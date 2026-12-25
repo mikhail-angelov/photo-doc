@@ -3,9 +3,8 @@ import { SPECS, type PhotoSpec } from "./specs";
 import type { UserTransform } from "./render";
 
 export type AppState = {
-  sourceFile: File | null;
   sourceImage: HTMLImageElement | null;
-  foregroundImage: HTMLImageElement | null;
+  foregroundImage: HTMLImageElement | HTMLCanvasElement | null;
   face: FaceAnalysis | null;
   spec: PhotoSpec;
   bgColor: string;
@@ -18,13 +17,12 @@ export type AppState = {
 
 export function createInitialState(): AppState {
   return {
-    sourceFile: null,
     sourceImage: null,
     foregroundImage: null,
     face: null,
-    spec: SPECS[0],
+    spec: SPECS.find(spec => spec.id === document.body.dataset.spec) ?? SPECS[0],
     bgColor: SPECS[0].background,
-    useBgRemoval: true,
+    useBgRemoval: document.body.dataset.spec !== "us_2x2",
     autoFit: true,
     showGuides: true,
     showOriginalOnMobile: false,

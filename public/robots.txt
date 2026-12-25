@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mikhail-angelov.github.io/photo-doc/sitemap.xml
+Sitemap: https://photo.bconf.com/sitemap.xml

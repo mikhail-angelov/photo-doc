@@ -4,6 +4,7 @@ import {
   FilesetResolver,
   type NormalizedLandmark
 } from "@mediapipe/tasks-vision";
+import { t } from "./language";
 import { fetchUint8WithProgress, type ProgressCallback } from "./progress";
 
 export type FaceAnalysis = {
@@ -29,14 +30,17 @@ let visionPromise: ReturnType<typeof FilesetResolver.forVisionTasks> | null = nu
 let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 let faceDetectorPromise: Promise<FaceDetector> | null = null;
 
-async function getVisionFileset(onProgress?: ProgressCallback) {
+export async function getVisionFileset(onProgress?: ProgressCallback) {
   if (!visionPromise) {
     onProgress?.({
       label: "Initializing MediaPipe WASM",
       detail: "The browser is loading the runtime from the CDN. Byte progress is not available for this step.",
       percent: 5
     });
-    visionPromise = FilesetResolver.forVisionTasks(WASM_URL);
+    visionPromise = FilesetResolver.forVisionTasks(WASM_URL).catch((error) => {
+      visionPromise = null;
+      throw error;
+    });
   } else {
     onProgress?.({ label: "MediaPipe WASM is already initialized", percent: 100 });
   }
@@ -80,7 +84,10 @@ export async function getFaceLandmarker(onProgress?: ProgressCallback): Promise<
 
       onProgress?.({ label: "Face Landmarker ready", percent: 100 });
       return landmarker;
-    })();
+    })().catch((error) => {
+      faceLandmarkerPromise = null;
+      throw error;
+    });
   } else {
     onProgress?.({ label: "Face Landmarker is already loaded", percent: 100 });
   }
@@ -115,7 +122,10 @@ async function getFaceDetector(onProgress?: ProgressCallback): Promise<FaceDetec
 
       onProgress?.({ label: "Fallback Face Detector ready", percent: 100 });
       return detector;
-    })();
+    })().catch((error) => {
+      faceDetectorPromise = null;
+      throw error;
+    });
   } else {
     onProgress?.({ label: "Fallback Face Detector is already loaded", percent: 100 });
   }
@@ -235,7 +245,7 @@ async function tryAnalyzeWithFaceDetector(
       width: fullWidth,
       height: fullHeight
     });
-    warnings.push("The face was found by the fallback detector without precise face mesh landmarks. Check the crop visually.");
+    warnings.push(t("Проверьте кадрирование вручную. Резервный детектор определяет положение лица приблизительно.", "The face was found by the fallback detector without precise face mesh landmarks. Check the crop visually."));
 
     return {
       landmarks: [],
@@ -354,13 +364,13 @@ function commonWarnings(args: {
 }) {
   const warnings: string[] = [];
   if (Math.abs(args.eyeAngleDeg) > 8) {
-    warnings.push("The head or frame is strongly tilted. Retake the photo or rotate it carefully.");
+    warnings.push(t("Сильный наклон головы или кадра. Попробуйте повернуть фото или переснять его.", "The head or frame is strongly tilted. Retake the photo or rotate it carefully."));
   }
   if (args.estimatedHeadHeight < args.height * 0.18) {
-    warnings.push("The face is too small in the source photo, so quality after cropping may be low.");
+    warnings.push(t("Лицо занимает мало места в кадре. После обрезки может снизиться качество.", "The face is too small in the source photo, so quality after cropping may be low."));
   }
   if (args.minX < args.width * 0.02 || args.maxX > args.width * 0.98) {
-    warnings.push("The face is close to the edge of the source image, so the head or shoulders may be cropped.");
+    warnings.push(t("Лицо у края снимка. Проверьте, не обрезаны ли голова и плечи.", "The face is close to the edge of the source image, so the head or shoulders may be cropped."));
   }
   return warnings;
 }

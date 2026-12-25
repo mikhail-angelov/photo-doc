@@ -9,8 +9,7 @@ export type UserTransform = {
 };
 
 export type RenderInput = {
-  sourceImage: HTMLImageElement;
-  foregroundImage: HTMLImageElement;
+  foregroundImage: HTMLImageElement | HTMLCanvasElement;
   face: FaceAnalysis | null;
   spec: PhotoSpec;
   background: string;
@@ -71,18 +70,20 @@ export function renderOutput(canvas: HTMLCanvasElement, input: RenderInput) {
 }
 
 function computeBaseTransform(
-  image: HTMLImageElement,
+  image: HTMLImageElement | HTMLCanvasElement,
   face: FaceAnalysis | null,
   spec: PhotoSpec,
   autoFit: boolean
 ) {
   if (!face || !autoFit) {
+    const width = image instanceof HTMLCanvasElement ? image.width : image.naturalWidth;
+    const height = image instanceof HTMLCanvasElement ? image.height : image.naturalHeight;
     return {
-      anchorX: image.naturalWidth / 2,
-      anchorY: image.naturalHeight / 2,
+      anchorX: width / 2,
+      anchorY: height / 2,
       targetX: spec.widthPx / 2,
       targetY: spec.heightPx / 2,
-      scale: Math.min(spec.widthPx / image.naturalWidth, spec.heightPx / image.naturalHeight),
+      scale: Math.min(spec.widthPx / width, spec.heightPx / height),
       rotationDeg: 0
     };
   }

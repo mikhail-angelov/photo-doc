@@ -1,9 +1,7 @@
-import "./styles.css";
+import { setupAnalytics, track } from "./analytics";
+import { t } from "./language";
 import { SPECS } from "./specs";
-import { analyzeFace } from "./face";
-import { fileToImage, removePhotoBackground } from "./background";
 import {
-  APP_TEMPLATE,
   PhotoDocIntroElement,
   PhotoDocStageElement,
   PhotoDocToolbarElement,
@@ -17,6 +15,9 @@ import { UI_EVENTS } from "./ui-events";
 import { createDefaultTransform, createInitialState } from "./app-state";
 import { bindCanvasInteractions } from "./interactions";
 
+const loadFace = () => import("./face");
+const loadBackground = () => import("./background");
+
 type AppElements = {
   appShell: HTMLElement;
   intro: PhotoDocIntroElement;
@@ -27,15 +28,6 @@ type AppElements = {
 let els: AppElements;
 
 definePhotoDocComponents();
-
-class PhotoDocApp extends HTMLElement {
-  connectedCallback() {
-    if (this.dataset.ready === "true") return;
-    this.innerHTML = APP_TEMPLATE;
-    this.dataset.ready = "true";
-    init(this);
-  }
-}
 
 function getElements(root: ParentNode): AppElements {
   return {
@@ -50,11 +42,13 @@ const state = createInitialState();
 
 let hideProgressTimer: number | null = null;
 let isProcessing = false;
-const processingWarnings: Array<{ level: "warn" | "fail"; text: string }> = [];
+let backgroundWarning: PhotoDocWarning | null = null;
 
-if (!customElements.get("photo-doc-app")) {
-  customElements.define("photo-doc-app", PhotoDocApp);
-}
+let adjusted = false;
+const fileError = byId<HTMLElement>(document, "fileError");
+fileError.onclick = () => { fileError.hidden = true; };
+init(document);
+setupAnalytics();
 
 function init(root: ParentNode) {
   els = getElements(root);
@@ -66,33 +60,40 @@ function init(root: ParentNode) {
 
 function bindEvents() {
   els.intro.addEventListener(UI_EVENTS.fileSelected, async (event) => {
-    await loadFile(detail<{ file: File }>(event).file);
+    const { file, camera } = detail<{ file: File; camera: boolean }>(event);
+    await loadFile(file, camera);
   });
 
   els.toolbar.addEventListener(UI_EVENTS.specChange, (event) => {
     state.spec = SPECS.find((s) => s.id === detail<{ specId: string }>(event).specId) ?? SPECS[0];
-    if (!state.sourceImage) {
-      state.bgColor = state.spec.background;
-    }
+    track("format_changed", { format: state.spec.id });
     redraw();
   });
 
   els.toolbar.addEventListener(UI_EVENTS.backgroundChange, (event) => {
+    track("background_changed", { format: state.spec.id, action: "color" });
     state.bgColor = detail<{ color: string }>(event).color;
     redraw();
   });
 
   els.toolbar.addEventListener(UI_EVENTS.bgRemovalChange, async (event) => {
     state.useBgRemoval = detail<{ enabled: boolean }>(event).enabled;
-    if (state.sourceFile) {
-      await prepareForeground(0, 100);
-      finishProgress("Background updated");
+    track("background_changed", { format: state.spec.id, action: "removal", background: state.useBgRemoval });
+    if (state.sourceImage) {
+      setProcessing(true);
+      try {
+        await prepareForeground(0, 100);
+        finishProgress(t("Фон обновлён", "Background updated"));
+      } finally {
+        setProcessing(false);
+      }
     }
     redraw();
   });
 
   els.toolbar.addEventListener(UI_EVENTS.autoFitChange, (event) => {
     state.autoFit = detail<{ enabled: boolean }>(event).enabled;
+    track("crop_adjusted", { format: state.spec.id, action: "auto_fit", auto_fit: state.autoFit });
     redraw();
   });
 
@@ -109,83 +110,93 @@ function bindEvents() {
     els.toolbar.toggleWarnings();
   });
 
-  bindCanvasInteractions(els.stage.outputCanvas, state, redraw);
+  bindCanvasInteractions(els.stage.outputCanvas, state, () => {
+    if (!adjusted) {
+      track("crop_adjusted", { format: state.spec.id, action: "pan_zoom_rotate" });
+      adjusted = true;
+    }
+    redraw();
+  });
 }
 
-async function loadFile(file: File) {
-  clearProcessingWarnings();
-  showProgress("Loading image", "Decoding the local file...", 0);
-  setBusy("Loading image...");
+async function loadFile(file: File, camera: boolean) {
+  const started = performance.now();
+  const format = state.spec.id;
+  track("photo_selected", { format, source: camera ? "camera" : "file" });
+  fileError.hidden = true;
   setProcessing(true);
-
   try {
-    state.sourceFile = file;
-    state.sourceImage = await fileToImage(file);
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    try {
+      image.src = url;
+      await image.decode();
+    } catch {
+      track("photo_error", { format, stage: "decode" });
+      showError(t("Не удалось открыть фото. Попробуйте JPG или PNG.", "Cannot open photo. Try a JPG or PNG."));
+      return;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+
+    backgroundWarning = null;
+    adjusted = false;
+    state.sourceImage = image;
     state.face = null;
     state.foregroundImage = null;
     state.showOriginalOnMobile = false;
     resetManualTransform();
     redraw();
+    window.scrollTo(0, 0);
 
-    updateProgress({ label: "Image loaded", detail: "Starting face analysis...", percent: 8 });
+    const analyze = t("Выравниваем фото", "Aligning photo");
+    showProgress(analyze, "", 8);
+    try {
+      const { analyzeFace } = await loadFace();
+      state.face = await analyzeFace(image, scaleProgress(8, state.useBgRemoval ? 44 : 88, analyze));
+    } catch (error) {
+      console.warn("Alignment failed", error);
+    }
+    if (!state.face) track("photo_error", { format, stage: "alignment" });
 
-    await analyzeCurrentPhoto(8, state.useBgRemoval ? 44 : 88);
-    await prepareForeground(state.useBgRemoval ? 52 : 96, state.useBgRemoval ? 44 : 2);
-
-    finishProgress("Done");
+    await prepareForeground(52, 44);
+    finishProgress(t("Готово", "Done"));
+    redraw();
+    const ms = performance.now() - started;
+    track("editor_ready", {
+      format, background: state.foregroundImage !== state.sourceImage,
+      duration: ms < 3000 ? "under_3s" : ms < 10000 ? "3_to_10s" : "over_10s"
+    });
   } finally {
     setProcessing(false);
-    redraw();
   }
 }
 
-async function analyzeCurrentPhoto(progressBase = 0, progressSpan = 100) {
+function showError(message: string) {
+  fileError.textContent = message;
+  fileError.hidden = false;
+  window.setTimeout(() => { fileError.hidden = true; }, 6000);
+}
+
+async function prepareForeground(progressBase: number, progressSpan: number) {
   if (!state.sourceImage) return;
-  showProgress("Analyzing face", "The first run may download MediaPipe WASM and models.", progressBase);
-  setBusy("Loading MediaPipe and looking for a face... The first run may take a while.");
+  backgroundWarning = null;
+  state.foregroundImage = state.sourceImage;
+  if (!state.useBgRemoval) return;
 
+  const label = t("Удаляем фон", "Removing background");
+  showProgress(label, "", progressBase);
   try {
-    state.face = await analyzeFace(state.sourceImage, scaleProgress(progressBase, progressSpan));
+    const { removePhotoBackground } = await loadBackground();
+    state.foregroundImage = await removePhotoBackground(state.sourceImage, scaleProgress(progressBase, progressSpan, label));
   } catch (error) {
-    console.error(error);
-    state.face = null;
-    pushProcessingWarning("fail", "Could not detect a face. Check the source photo.");
-    setBusy("Face detection failed. Check the source photo.");
-    updateProgress({
-      label: "Face detection error",
-      detail: error instanceof Error ? error.message : "Details are available in the browser console.",
-      percent: progressBase + progressSpan
-    });
-  }
-}
-
-async function prepareForeground(progressBase = 0, progressSpan = 100) {
-  if (!state.sourceFile || !state.sourceImage) return;
-  if (!state.useBgRemoval) {
-    state.foregroundImage = state.sourceImage;
-    updateProgress({
-      label: "Background removal is off",
-      detail: "Using the original image.",
-      percent: progressBase + progressSpan
-    });
-    return;
-  }
-
-  showProgress("Removing background", "The first run downloads the browser-only model.", progressBase);
-  setBusy("Removing the background in the browser... The first run downloads the model.");
-
-  try {
-    state.foregroundImage = await removePhotoBackground(state.sourceFile, scaleProgress(progressBase, progressSpan));
-  } catch (error) {
-    console.error(error);
-    state.foregroundImage = state.sourceImage;
-    pushProcessingWarning("warn", "Background removal failed, so the original image was used.");
-    setBusy("Could not remove the background, using the original image.");
-    updateProgress({
-      label: "Background removal error",
-      detail: error instanceof Error ? error.message : "Details are available in the browser console.",
-      percent: progressBase + progressSpan
-    });
+    console.warn("Background removal failed", error);
+    state.useBgRemoval = false;
+    track("photo_error", { format: state.spec.id, stage: "background" });
+    backgroundWarning = {
+      level: "warn",
+      text: t("Не удалось удалить фон. Сохранён исходный фон.", "Background removal failed. The original background was kept.")
+    };
   }
 }
 
@@ -200,14 +211,13 @@ function redraw() {
     sourceCanvas.style.aspectRatio = `${sourceCanvas.width} / ${sourceCanvas.height}`;
     els.stage.setSourceMeta(`${state.sourceImage.naturalWidth}×${state.sourceImage.naturalHeight}px`);
   } else {
-    emptyCanvas(sourceCanvas, "Upload a photo");
+    emptyCanvas(sourceCanvas, t("Выберите фото", "Upload a photo"));
     sourceCanvas.style.aspectRatio = `${sourceCanvas.width} / ${sourceCanvas.height}`;
-    els.stage.setSourceMeta("no photo");
+    els.stage.setSourceMeta(t("Нет фото", "no photo"));
   }
 
   if (state.foregroundImage) {
     renderOutput(outputCanvas, {
-      sourceImage: state.sourceImage ?? state.foregroundImage,
       foregroundImage: state.foregroundImage,
       face: state.face,
       spec: state.spec,
@@ -221,7 +231,7 @@ function redraw() {
   } else {
     outputCanvas.width = state.spec.widthPx;
     outputCanvas.height = state.spec.heightPx;
-    emptyCanvas(outputCanvas, "The result will appear here");
+    emptyCanvas(outputCanvas, t("Здесь будет результат", "The result will appear here"));
     outputCanvas.style.aspectRatio = `${outputCanvas.width} / ${outputCanvas.height}`;
     els.stage.setOutputMeta(`${state.spec.widthPx}×${state.spec.heightPx}px`);
   }
@@ -230,46 +240,49 @@ function redraw() {
 }
 
 function renderWarnings() {
-  const checks = validatePhoto(state.face, state.sourceImage, state.spec)
-    .filter((check) => check.level !== "ok")
-    .slice(0, 3);
+  const checks = validatePhoto(state.face, state.sourceImage, state.spec);
 
-  const combined = [...processingWarnings, ...checks].slice(0, 3);
+  const combined = backgroundWarning ? [backgroundWarning, ...checks] : checks;
   const hasFail = combined.some((check) => check.level === "fail");
   const hasWarn = combined.some((check) => check.level === "warn");
 
   if (!state.sourceImage) {
-    setStatus("Upload a photo.", "neutral");
+    setStatus(t("Выберите фото.", "Upload a photo."), "neutral");
   } else if (hasFail) {
-    setStatus(`Critical issues found: ${combined.length}.`, "fail");
+    setStatus(t("Проверьте кадрирование вручную", "Check the crop manually"), "fail");
   } else if (hasWarn) {
-    setStatus(`Result is ready, with ${combined.length} warning(s).`, "warn");
+    setStatus(t(`Предупреждения (${combined.length})`, `Warnings (${combined.length})`), "warn");
   } else {
-    setStatus("Basic checks passed.", "ok");
+    setStatus(t("Проверьте кадр перед скачиванием.", "Basic checks passed."), "ok");
   }
 
-  els.toolbar.setWarnings(combined as PhotoDocWarning[]);
+  els.toolbar.setWarnings(combined);
 }
 
 function downloadCanvas() {
-  if (!state.foregroundImage) return;
-  const exportCanvas = document.createElement("canvas");
-  renderOutput(exportCanvas, {
-    sourceImage: state.sourceImage ?? state.foregroundImage,
-    foregroundImage: state.foregroundImage,
-    face: state.face,
-    spec: state.spec,
-    background: state.bgColor,
-    transform: state.transform,
-    autoFit: state.autoFit,
-    showGuides: false
-  });
+  if (!state.foregroundImage || isProcessing) return;
+  try {
+    const exportCanvas = document.createElement("canvas");
+    renderOutput(exportCanvas, {
+      foregroundImage: state.foregroundImage,
+      face: state.face,
+      spec: state.spec,
+      background: state.bgColor,
+      transform: state.transform,
+      autoFit: state.autoFit,
+      showGuides: false
+    });
 
-  const name = `doc-photo-${state.spec.id}-${Date.now()}.png`;
-  const a = document.createElement("a");
-  a.download = name;
-  a.href = exportCanvas.toDataURL("image/png");
-  a.click();
+    const name = `doc-photo-${state.spec.id}-${Date.now()}.png`;
+    const a = document.createElement("a");
+    a.download = name;
+    a.href = exportCanvas.toDataURL("image/png");
+    a.click();
+    track("png_download", { format: state.spec.id, background: state.useBgRemoval, auto_fit: state.autoFit });
+  } catch {
+    track("photo_error", { format: state.spec.id, stage: "export" });
+    showError(t("Не удалось сохранить PNG.", "Could not save PNG."));
+  }
 }
 
 function syncControls() {
@@ -345,29 +358,19 @@ function updateProgress(event: ProgressEvent) {
 }
 
 function finishProgress(label: string) {
-  updateProgress({ label, detail: "You can review the result.", percent: 100 });
+  updateProgress({ label, detail: "", percent: 100 });
   hideProgressTimer = window.setTimeout(() => {
     els.stage.setProgressVisible(false);
   }, 1400);
 }
 
-function scaleProgress(base: number, span: number): ProgressCallback {
+function scaleProgress(base: number, span: number, label: string): ProgressCallback {
   return (event) => {
     updateProgress({
-      ...event,
+      label,
       percent: typeof event.percent === "number" ? base + (event.percent / 100) * span : undefined
     });
   };
-}
-
-function clearProcessingWarnings() {
-  processingWarnings.length = 0;
-}
-
-function pushProcessingWarning(level: "warn" | "fail", text: string) {
-  if (!processingWarnings.some((warning) => warning.text === text)) {
-    processingWarnings.unshift({ level, text });
-  }
 }
 
 function setStatus(text: string, level: "neutral" | "ok" | "warn" | "fail") {

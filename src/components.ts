@@ -1,3 +1,4 @@
+import { t } from "./language";
 import type { PhotoSpec } from "./specs";
 import { UI_EVENTS, type UiEventName } from "./ui-events";
 
@@ -20,116 +21,53 @@ export type ToolbarState = {
   canDownload: boolean;
 };
 
-export const APP_TEMPLATE = `
-  <main id="appShell" class="app-shell">
-    <photo-doc-intro></photo-doc-intro>
-    <section id="editorShell" class="editor-shell">
-      <photo-doc-toolbar></photo-doc-toolbar>
-      <photo-doc-stage></photo-doc-stage>
-    </section>
-    <footer class="app-footer">
-      <a
-        class="github-link"
-        href="https://github.com/mikhail-angelov/photo-doc"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="View source code on GitHub"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
-          <path
-            fill="currentColor"
-            d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.49 5.93.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"
-          />
-        </svg>
-        <span>Source code</span>
-      </a>
-      <span>© 2026 Mikhail Angelov</span>
-    </footer>
-  </main>
-`;
-
-const INTRO_TEMPLATE = `
-  <section class="intro-card">
-
-    <div class="intro-hero">
-      <div class="intro-copy">
-        <p class="eyebrow">Private browser-only editor</p>
-        <h1>Document photo  </h1>
-        <p class="lead">
-          Make passport and ID photos with automatic crop guides, background cleanup, and export-ready presets.
-        </p>
-      </div>
-
-      <div class="hero-preview" aria-label="Before and after example">
-        <figure class="preview-card before-card">
-          <span>Before</span>
-          <img src="./hero-before.jpg" alt="Original portrait before document photo processing" />
-        </figure>
-        <figure class="preview-card after-card">
-          <span>After</span>
-          <img src="./hero-after.png" alt="Processed document photo on a clean white background" />
-          <strong>Verified</strong>
-        </figure>
-      </div>
-    </div>
-
-    <label class="upload-card">
-      <input id="fileInput" type="file" accept="image/*" />
-      <input id="cameraInput" type="file" accept="image/*" capture="user" />
-      <span class="upload-title">Upload Photo</span>
-      <span class="upload-hint">JPG, PNG, or HEIC. Your image stays on this device.</span>
-      <button id="cameraBtn" type="button" class="camera-button mobile-only">Take Selfie</button>
-    </label>
-  </section>
-`;
-
 const TOOLBAR_TEMPLATE = `
   <div class="toolbar-card">
     <div class="toolbar-row">
       <label class="toolbar-field">
-        <span>Format</span>
+        <span>${t("Формат", "Format")}</span>
         <select id="specSelect"></select>
       </label>
 
       <fieldset class="swatch-group">
-        <legend>Background</legend>
+        <legend>${t("Фон", "Background")}</legend>
         <label class="swatch-option">
-          <input id="bgWhite" type="radio" name="bgPreset" value="#ffffff" checked />
+          <input id="bgWhite" type="radio" name="bgPreset" value="#ffffff" aria-label="${t("Белый", "White")}" checked />
           <span class="swatch" style="--swatch:#ffffff"></span>
         </label>
         <label class="swatch-option">
-          <input type="radio" name="bgPreset" value="#f0f6ff" />
+          <input type="radio" name="bgPreset" value="#f0f6ff" aria-label="${t("Светло-голубой", "Pale blue")}" />
           <span class="swatch" style="--swatch:#f0f6ff"></span>
         </label>
         <label class="swatch-option">
-          <input type="radio" name="bgPreset" value="#dbe8ff" />
+          <input type="radio" name="bgPreset" value="#dbe8ff" aria-label="${t("Голубой", "Blue")}" />
           <span class="swatch" style="--swatch:#dbe8ff"></span>
         </label>
       </fieldset>
 
       <label class="toolbar-toggle">
         <input id="useBgRemoval" type="checkbox" checked />
-        <span>Remove background</span>
+        <span>${t("Убрать фон", "Remove background")}</span>
       </label>
 
       <label class="toolbar-toggle optional-toggle">
         <input id="autoFit" type="checkbox" checked />
-        <span>Auto-fit</span>
+        <span>${t("Автокадрирование", "Auto-fit")}</span>
       </label>
 
       <label class="toolbar-toggle optional-toggle">
         <input id="showGuides" type="checkbox" checked />
-        <span>Guides</span>
+        <span>${t("Линии", "Guides")}</span>
       </label>
 
-      <button id="toggleOriginalBtn" type="button" class="ghost-button mobile-only">Show original</button>
-      <button id="reuploadBtn" type="button" class="ghost-button">Replace photo</button>
-      <button id="downloadBtn" type="button">Download PNG</button>
+      <button id="toggleOriginalBtn" type="button" class="ghost-button mobile-only">${t("Показать оригинал", "Show original")}</button>
+      <button id="reuploadBtn" type="button" class="ghost-button">${t("Заменить фото", "Replace photo")}</button>
+      <button id="downloadBtn" type="button">${t("Скачать PNG", "Download PNG")}</button>
     </div>
 
     <div class="status-row">
-      <button id="statusButton" type="button" class="status-button">Upload a photo.</button>
-      <span class="gesture-hint">Wheel = zoom · drag = pan · Shift + drag = rotate</span>
+      <button id="statusButton" type="button" class="status-button" aria-live="polite">${t("Выберите фото.", "Upload a photo.")}</button>
+      <span class="gesture-hint">${t("Колесо или щипок — масштаб · Перетащите для сдвига · Shift — поворот", "Wheel = zoom · drag = pan · Shift + drag = rotate")}</span>
     </div>
     <div id="warningPills" class="warning-pills" hidden aria-live="polite"></div>
   </div>
@@ -140,15 +78,15 @@ const STAGE_TEMPLATE = `
     <div class="stage-grid">
       <section class="stage-pane original-pane">
         <div class="pane-head">
-          <h2>Original</h2>
-          <span id="sourceMeta" class="pill">no photo</span>
+          <h2>${t("Оригинал", "Original")}</h2>
+          <span id="sourceMeta" class="pill">${t("Нет фото", "no photo")}</span>
         </div>
         <canvas id="sourceCanvas" width="800" height="1000"></canvas>
       </section>
 
       <section class="stage-pane result-pane">
         <div class="pane-head">
-          <h2>Result</h2>
+          <h2>${t("Результат", "Result")}</h2>
           <span id="outputMeta" class="pill">—</span>
         </div>
 
@@ -158,7 +96,7 @@ const STAGE_TEMPLATE = `
         <canvas id="outputCanvas" width="413" height="531"></canvas>
 
         <div class="result-actions">
-          <button id="resultOriginalBtn" type="button" class="ghost-button mobile-only">Original</button>
+          <button id="resultOriginalBtn" type="button" class="ghost-button mobile-only">${t("Оригинал", "Original")}</button>
         </div>
       </section>
     </div>
@@ -172,7 +110,6 @@ export class PhotoDocIntroElement extends HTMLElement {
 
   connectedCallback() {
     if (this.dataset.ready === "true") return;
-    this.innerHTML = INTRO_TEMPLATE;
     this.dataset.ready = "true";
     this.fileInput = byId<HTMLInputElement>(this, "fileInput");
     this.cameraInput = byId<HTMLInputElement>(this, "cameraInput");
@@ -198,7 +135,8 @@ export class PhotoDocIntroElement extends HTMLElement {
   private emitSelectedFile(input: HTMLInputElement) {
     const file = input.files?.[0];
     if (!file) return;
-    this.dispatchEvent(new CustomEvent(UI_EVENTS.fileSelected, { bubbles: true, detail: { file } }));
+    input.value = "";
+    this.dispatchEvent(new CustomEvent(UI_EVENTS.fileSelected, { bubbles: true, detail: { file, camera: input === this.cameraInput } }));
   }
 }
 
@@ -243,7 +181,7 @@ export class PhotoDocToolbarElement extends HTMLElement {
     this.useBgRemoval.checked = state.useBgRemoval;
     this.autoFit.checked = state.autoFit;
     this.showGuides.checked = state.showGuides;
-    this.toggleOriginalBtn.textContent = state.showOriginalOnMobile ? "Show result" : "Show original";
+    this.toggleOriginalBtn.textContent = state.showOriginalOnMobile ? t("Показать результат", "Show result") : t("Показать оригинал", "Show original");
 
     this.specSelect.disabled = state.processing;
     this.useBgRemoval.disabled = state.processing;
@@ -366,7 +304,7 @@ export class PhotoDocStageElement extends HTMLElement {
 
   setShowOriginalMobile(showOriginal: boolean) {
     this.classList.toggle("show-original-mobile", showOriginal);
-    this.resultOriginalBtn.textContent = showOriginal ? "Result" : "Original";
+    this.resultOriginalBtn.textContent = showOriginal ? t("Результат", "Result") : t("Оригинал", "Original");
   }
 
   setProcessing(processing: boolean) {

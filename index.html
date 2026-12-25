@@ -1,69 +1,90 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{lang}}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document Photo Maker | Browser Passport Photo Tool</title>
-    <meta
-      name="description"
-      content="Create document, passport, and ID photos in your browser with face detection, background removal, crop guides, and PNG export. No backend upload required."
-    />
-    <meta
-      name="keywords"
-      content="document photo maker, passport photo tool, ID photo, browser photo editor, background removal, 35x45 photo, 2x2 passport photo"
-    />
-    <meta name="author" content="Document Photo" />
-    <meta name="robots" content="index, follow" />
+    <title>{{title}}</title>
+    <meta name="description" content="{{description}}" />
     <meta name="theme-color" content="#edf3f8" />
-    <link rel="canonical" href="https://mikhail-angelov.github.io/photo-doc/" />
-
+    <link rel="canonical" href="{{url}}" />
+    <link rel="alternate" hreflang="ru" href="{{ruUrl}}" />
+    <link rel="alternate" hreflang="en" href="{{enUrl}}" />
+    <link rel="alternate" hreflang="x-default" href="{{ruUrl}}" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Document Photo Maker" />
-    <meta
-      property="og:description"
-      content="Prepare passport and ID photos locally in your browser with face detection, background removal, and export-ready presets."
-    />
+    <meta property="og:title" content="{{title}}" />
+    <meta property="og:description" content="{{description}}" />
     <meta property="og:site_name" content="Document Photo" />
-    <meta property="og:url" content="https://mikhail-angelov.github.io/photo-doc/" />
-    <meta property="og:image" content="https://mikhail-angelov.github.io/photo-doc/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content="Document Photo app preview showing before and after passport photo processing."
-    />
-
+    <meta property="og:url" content="{{url}}" />
+    <meta property="og:image" content="https://photo.bconf.com/og-image.png" />
+    <meta property="og:image:alt" content="[[Пример обработки портрета|Portrait editing example]]" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Document Photo Maker" />
-    <meta
-      name="twitter:description"
-      content="Prepare passport and ID photos locally in your browser with face detection, background removal, and export-ready presets."
-    />
-    <meta name="twitter:image" content="https://mikhail-angelov.github.io/photo-doc/og-image.png" />
-    <meta
-      name="twitter:image:alt"
-      content="Document Photo app preview showing before and after passport photo processing."
-    />
-
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Document Photo",
-        "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "Any",
-        "image": "https://mikhail-angelov.github.io/photo-doc/og-image.png",
-        "description": "Browser-only document, passport, and ID photo preparation tool with face detection, background removal, crop guides, and PNG export.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
-      }
-    </script>
+    <script type="application/ld+json">{{schema}}</script>
+    <link rel="stylesheet" href="/src/styles.css" />
   </head>
-  <body>
-    <photo-doc-app></photo-doc-app>
+  <body data-spec="{{spec}}">
+    <main id="appShell" class="app-shell">
+      <photo-doc-intro>
+        <nav class="formats" aria-label="[[Форматы и язык|Formats and language]]">
+          {{nav}}
+          <a href="{{alt}}" lang="[[en|ru]]">[[English|Русский]]</a>
+        </nav>
+        <section class="intro-card">
+          <div class="intro-hero">
+            <div class="intro-copy">
+              <p class="eyebrow">[[Бесплатно · Без регистрации|Free · No sign-up]]</p>
+              <h1>{{heading}}</h1>
+              <p class="lead">{{description}}</p>
+            </div>
+            <div class="hero-preview">
+              <figure class="preview-card before-card">
+                <span>[[До|Before]]</span>
+                <img src="/hero-before.jpg" alt="[[Исходный портрет|Original portrait]]" />
+              </figure>
+              <figure class="preview-card after-card">
+                <span>[[После|After]]</span>
+                <img src="/hero-after.png" alt="[[Портрет на белом фоне|Portrait on white]]" />
+              </figure>
+            </div>
+          </div>
+          <div class="upload-card">
+            <label for="fileInput" class="upload-title">[[Выбрать фото|Choose photo]]</label>
+            <input id="fileInput" type="file" accept="image/*" />
+            <span class="upload-hint">[[Фото остаётся на устройстве|Your photo stays on this device]] · JPG, PNG, HEIC</span>
+            <input id="cameraInput" hidden type="file" accept="image/*" capture="user" />
+            <button id="cameraBtn" type="button" class="camera-button mobile-only">[[Сделать снимок|Take photo]]</button>
+          </div>
+          <noscript>[[Включите JavaScript для обработки фото.|Enable JavaScript to edit your photo.]]</noscript>
+        </section>
+        <article class="guide">
+          <h2>{{question}}</h2>
+          <ol>{{steps}}</ol>
+          <p>{{tip}}</p>
+          <details>
+            <summary>[[Куда отправляется фото?|Where does my photo go?]]</summary>
+            <p>[[Фото обрабатывается в этой вкладке. Для поиска лица и удаления фона браузер загружает модели с серверов Google и jsDelivr. Снимок им не передаётся. Закройте вкладку, чтобы очистить редактор.|The photo is processed in this tab. The browser downloads tools from Google and jsDelivr for alignment and background removal. Your image stays local. Close the tab to clear the editor.]]</p>
+          </details>
+          <details>
+            <summary>[[Что делать, если файл не открывается?|Why won’t my file open?]]</summary>
+            <p>[[Поддержка HEIC зависит от браузера. Сохраните копию в JPEG или PNG. Если автоматическая обработка недоступна, попробуйте кадрирование вручную.|HEIC support depends on your browser. Save a JPEG or PNG copy. If automatic processing fails, try manual cropping.]]</p>
+          </details>
+        </article>
+      </photo-doc-intro>
+      <section id="editorShell" class="editor-shell">
+        <photo-doc-toolbar></photo-doc-toolbar>
+        <photo-doc-stage></photo-doc-stage>
+      </section>
+      <p id="fileError" role="alert" hidden></p>
+      <footer class="app-footer">
+        <a href="https://github.com/mikhail-angelov/photo-doc">[[Исходный код|Source code]]</a>
+        <span>© 2026 Mikhail Angelov</span>
+        <button id="privacy" type="button" hidden>[[Аналитика|Analytics]]</button>
+      </footer>
+    </main>
+    <aside id="consent" hidden>
+      <p>[[Разрешить Яндекс Метрике собирать статистику посещений и действий с помощью cookie? Фото, имена файлов и параметры лица не передаются. Выбор можно изменить по ссылке «Аналитика».|Allow Yandex Metrica to use cookies to measure visits and editor actions? Photos, filenames and facial data are excluded. Change your choice under Analytics.]]</p>
+      <button id="allow" type="button">[[Разрешить|Allow]]</button>
+      <button id="deny" type="button" class="ghost-button">[[Отказаться|Decline]]</button>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

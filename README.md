@@ -1,60 +1,39 @@
 # Document Photo
 
-Browser-only prototype for preparing document photos without React and without a backend.
+[photo.bconf.com](https://photo.bconf.com/) prepares passport, ID and badge photos in the browser. The Russian and English pages offer 35×45 mm, 2×2 inch and 1000×1000 pixel presets. The editor exports PNG without guide lines.
 
-## Run
+## Development
 
-```bash
-npm config set registry https://registry.npmjs.org/
-npm install
-npm run dev
-```
+Use Node 22 and npm. Run `npm ci`, then `npm run dev`. Run `npm run build` for type checking and static output, followed by `npm run preview` to serve the build locally.
 
-Open the URL printed by Vite, usually `http://127.0.0.1:5173`.
+The HTML template and the content in `site.ts` produce six pages and `sitemap.xml`. Keep translated paths reciprocal. The preset on each page comes from its `spec` field. The default language is Russian.
 
-## GitHub Pages
+## Editing and privacy
 
-The CI workflow builds the app and deploys `dist` with GitHub Pages Actions on pushes to `main` or `master`.
+MediaPipe loads after a photo is selected. The browser requests the runtime from jsDelivr and model weights from Google Storage. The source image, face landmarks, mask and output stay in the tab. Face Detector provides a fallback when Face Landmarker does not find a face. If detection or segmentation fails, manual cropping and the original background remain available.
 
-In the repository settings, configure GitHub Pages with `Source: GitHub Actions`.
+Drag to reposition, scroll or pinch to zoom, and hold Shift while dragging to rotate. HEIC decoding depends on browser support. The print presets calculate pixel dimensions at 300 ppi. Set the physical size in the print dialog. The tool does not certify compliance with government rules.
 
-Live URL: `https://mikhail-angelov.github.io/photo-doc/`
+## Deployment
 
-## Features
+The Pages workflow builds pull requests and publishes pushes to master or main. The custom hostname is configured in GitHub Pages. Cloudflare serves a DNS-only CNAME from photo to mikhail-angelov.github.io. Keep the two search verification files in public. Submit [the sitemap](https://photo.bconf.com/sitemap.xml) to [Google Search Console](https://search.google.com/search-console) and [Yandex Webmaster](https://webmaster.yandex.ru/).
 
-- JPG/PNG/HEIC upload, when the browser supports the format.
-- In-browser face detection with MediaPipe.
-- Fallback: if Face Landmarker does not find a face, MediaPipe Face Detector is used.
-- Eye-line alignment when eye keypoints are available.
-- In-browser background removal with `@imgly/background-removal`.
-- Visible progress bar for the first MediaPipe/background-removal model downloads.
-- Background replacement with a selected color.
-- Automatic face positioning for the selected preset.
-- Compact toolbar instead of a control sidebar.
-- Desktop split view: original + result.
-- Mobile result-first view with a button to show the original.
-- Manual canvas adjustment: wheel/pinch = zoom, drag = pan, Shift + drag = rotation.
-- PNG export.
+Set the GitHub Actions repository variable `VITE_METRIKA_ID` to the numeric Yandex Metrica counter ID and run the Pages workflow after changing it. The counter only starts on photo.bconf.com with visitor consent. The settings link lets a visitor opt out. Webvisor, link tracking and click maps are disabled. The editor sends no filenames, image content, coordinates or raw errors.
 
-## Changes In This Version
+## Measuring progress
 
-- Added a progress panel that shows WASM/runtime, Face Landmarker, fallback Face Detector, and background-removal model loading.
-- Added manual MediaPipe model loading through `fetch` with byte progress, then passed the model to MediaPipe as `modelAssetBuffer`.
-- Switched Face Landmarker to the CPU delegate: it is slower, but more stable in Firefox/Safari.
-- Lowered confidence thresholds for challenging everyday photos.
-- Added a `FaceDetector` fallback so auto-positioning can still work without face mesh.
-- Background removal explicitly keeps `rescale: true`, so the result stays in the source photo coordinate space.
-- Fixed startup synchronization between control state and UI.
-- Migrated the UI to Web Components with separate intro, toolbar, and stage elements.
+Create JavaScript event goals with the exact IDs below. Each event includes the language and format. The landing path is a visit parameter.
 
-## Limitations
+| Goal | Meaning | Extra parameters |
+| --- | --- | --- |
+| photo_selected | File chosen | source (camera or file) |
+| editor_ready | Preview rendered, including fallback | duration bucket, background applied |
+| png_download | Browser download requested | background, auto_fit |
+| photo_error | A step failed | stage (decode, alignment, background or export) |
+| format_changed | Preset selected | |
+| background_changed | Background control used | action, background for removal |
+| crop_adjusted | First manual change per photo or auto-fit toggle | action, auto_fit for toggle |
 
-- This is not a certified validator for passport or ID photos.
-- The prototype does not perform generative head rotation and does not alter the face.
-- If the head is strongly turned or the face is not frontal, retake the photo.
-- PNG export does not currently write DPI metadata; output size is defined in pixels.
-- On first run, the browser downloads WASM/model assets from CDNs. Exact byte progress is not available for MediaPipe WASM, so that step is shown as initialization.
+Compare visits reaching photo_selected, editor_ready and png_download in order. Segment by device, landing page, language, referrer and campaign. Track download requests per visit with a selection, slow previews and errors per stage. A download request cannot prove the user saved the file. Consent and blocking affect totals.
 
-## License Note
-
-`@imgly/background-removal` is distributed under AGPL-3.0. For a closed commercial product, replace that component or verify commercial licensing.
+For search performance, compare clicks, impressions, CTR and position by page and query over equivalent periods. Use real queries and drop-off rates to decide which instructions or presets need work.
